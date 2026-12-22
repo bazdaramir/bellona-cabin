@@ -23,6 +23,7 @@ PRESET = dict(   # other hours, for the still pictures only
  golden=dict(sky=.88, sun=6.8, g=.72, b=.42, el=22, expo=2.1, day=.5, gold=.5, dusk=0, moon=0),
  late=dict(sky=.80, sun=6.2, g=.60, b=.28, el=14, expo=2.25, day=0, gold=1, dusk=0, moon=0),
  dusk=dict(sky=.22, sun=0, g=.5, b=.3, el=-4, expo=2.7, day=0, gold=0, dusk=1, moon=.12),
+ blue=dict(sky=.075, sun=0, g=.5, b=.3, el=-6, expo=3.3, day=0, gold=0, dusk=1, moon=.10, boost=3.2),
  night=dict(sky=.065, sun=0, g=.5, b=.3, el=-20, expo=2.6, day=0, gold=0, dusk=0, night=1, moon=.62))
 def at(k, t, tab=K):
     if k in OVER: return float(OVER[k])
@@ -112,8 +113,8 @@ class Day:
         for nd_ in s.air.trees(s.sc):
             for k_, v_ in q.items(): st(nd_[k_].outputs[0], "default_value", v_)
         for nm, (L, m, e) in s.lamps.items():
-            on = sm(LAMP_ON[nm], LAMP_ON[nm] + .018, OVER.get("lamps", t)); fl = 1 + .05 * math.sin(clock * 5.1 + len(nm) * 2) + .03 * math.sin(clock * 11.7 + len(nm)); st(L, "energy", e * on * fl); st(m.node_tree.nodes["E"].outputs[0], "default_value", 5 * on * fl)
-        f = sm(.55, .64, OVER.get("lamps", t)); fl = 1 + .10 * math.sin(clock * 7.3) + .07 * math.sin(clock * 13.1 + 1) + .05 * math.sin(clock * 3.1); st(s.fire.data, "energy", 62 * f * fl); st(MATS["flame"].node_tree.nodes["E"].outputs[0], "default_value", 15 * f); st(MATS["ember"].node_tree.nodes["E"].outputs[0], "default_value", 9 * f * fl); st(MATS["flame"].node_tree.nodes["T"].outputs[0], "default_value", clock * .55)
+            on = sm(LAMP_ON[nm], LAMP_ON[nm] + .018, OVER.get("lamps", t)); fl = 1 + .05 * math.sin(clock * 5.1 + len(nm) * 2) + .03 * math.sin(clock * 11.7 + len(nm)); st(L, "energy", e * on * fl * OVER.get("boost", 1)); st(m.node_tree.nodes["E"].outputs[0], "default_value", 5 * on * fl)
+        f = sm(.55, .64, OVER.get("lamps", t)); fl = 1 + .10 * math.sin(clock * 7.3) + .07 * math.sin(clock * 13.1 + 1) + .05 * math.sin(clock * 3.1); st(s.fire.data, "energy", 62 * f * fl * OVER.get("boost", 1)); st(MATS["flame"].node_tree.nodes["E"].outputs[0], "default_value", 15 * f); st(MATS["ember"].node_tree.nodes["E"].outputs[0], "default_value", 9 * f * fl); st(MATS["flame"].node_tree.nodes["T"].outputs[0], "default_value", clock * .55)
         if s.smoke: st(s.smoke.node_tree.nodes["T"].outputs[0], "default_value", clock * .22); st(s.smoke.node_tree.nodes["A"].outputs[0], "default_value", .55 + .45 * sm(.5, .7, t))
         st(bpy.data.node_groups["Snow"].nodes["amt"].outputs[0], "default_value", 0.)   # a summer film: snow stays on the far peaks only
         for q in s.sashes: st(q, "rotation_euler", q["side"] * -math.radians(104) * sm(.775, .845, t) * -1, 2)

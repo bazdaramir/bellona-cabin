@@ -128,6 +128,8 @@ def build(coll, setting="hero", cams=("desktop", "mobile"), dims=(7, 9), density
         fz = rng_(r0, r1, hh * alps, f, o, base, notch, sd); hol = None
         if nm != "hills": import erode; fz, hol = erode.carved(nm, fz, r1 * 1.01, n=500000, seed=int(sd * 10))
         m, mx, my, _ = polar(nm, coll, r0, r1, nr, na, fz, relax=sd if nm == "hills" else None); attr(m, "hollow", np.full(len(mx), .5) if hol is None else hol(mx, my)); m.data.materials.append(mountain_mat(nm, sl, tl, so)); m.visible_shadow = False
+    # wooded valley floor under everything, rising to the foot of the far peaks, so no sky shows below the horizon
+    fl = lambda x, y: (lambda r: -58 + 26 * fbm(x * .0011 + 3, y * .0011, 5) + 250 * ss(3000, 4900, r))(np.hypot(x, y)); m, mx, *_ = polar("valley", coll, 560, 9600, 70, 420, fl, power=2.2); attr(m, "hollow", np.full(len(mx), .5)); m.data.materials.append(mountain_mat("valley", 1500, 1200, 90)); m.visible_shadow = False
     # ---- keep-outs
     P = np.vstack([camera.track(k, 400)[0] for k in cams]) if cams else np.zeros((0, 3)); t_ = np.tile(np.linspace(0, 1, 400), len(cams))
     def clear(x, y, top, rad):   # True where a trunk is too close to the flight path

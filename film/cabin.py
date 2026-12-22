@@ -180,6 +180,7 @@ def build(cfg, coll, interior=True):
     a, c, z0, z1 = door; mid = (a + c) / 2
     for t in (a, c): b.box((t, -hd, (z0 + z1) / 2), (.08, .40, z1 - z0), mat="trim"); b.box((t + (-.05 if t == a else .05), -hd - .215, (z0 + z1) / 2 + .03), (.14, .035, z1 - z0 + .1), mat="trim")
     b.box((mid, -hd, z1), (c - a + .1, .40, .08), mat="trim"); b.box((mid, -hd - .22, z1 + .10), (c - a + .42, .04, .17), mat="trim"); b.box((mid, -hd - .02, FZ + .02), (c - a, .46, .05), mat="deck")
+    b.box((mid, -hd - .025, (z0 + z1) / 2 + .03), (c - a - .07, .018, z1 - z0 - .08), mat="trim")   # backing, no daylight between the planks
     n_ = 6; pw = (c - a - .09) / n_
     for i in range(n_): b.box((a + .045 + pw * (i + .5), -hd - .06, (z0 + z1) / 2 + .03), (pw - .004, .045, z1 - z0 - .12), mat="trim", bev=.005, jit=.0008)
     for z in (FZ + .3, FZ + 1.75): b.box((mid - .06, -hd - .092, z), (c - a - .28, .008, .05), mat="iron", taper=.5)

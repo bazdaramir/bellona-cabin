@@ -2,7 +2,7 @@
 import sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *; import camera
 def main():
-    sc = bpy.context.scene; SKIP = ("scatter_grass", "scatter_far", "scatter_dry", "scatter_needles", "scatter_flower", "peaks", "range", "hills", "smoke", "snow", "flame", "cam_")
+    sc = bpy.context.scene; SKIP = ("scatter_grass", "scatter_far", "scatter_dry", "scatter_needles", "scatter_flower", "peaks", "range", "hills", "valley", "smoke", "snow", "flame", "cam_")
     for o in sc.objects:   # moving air is not an obstacle
         if any(k in o.name.lower() for k in SKIP): o.hide_set(True); o.hide_viewport = True
     n = 90; i = np.arange(n) + .5; ph = np.arccos(1 - 2 * i / n); th = np.pi * (1 + 5 ** .5) * i; D = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1)

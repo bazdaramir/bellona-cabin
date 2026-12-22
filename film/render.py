@@ -18,7 +18,7 @@ def setup(sc, samples=96, noise_=.02, scale=100):
     c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 2; c.transmission_bounces = 2; c.volume_bounces = 0; c.transparent_max_bounces = 14; c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 3.; c.sample_clamp_direct = 0; c.blur_glossy = 1.; c.use_light_tree = True; c.use_animated_seed = True; c.volume_step_rate = 3.; c.volume_max_steps = 128
     for m in bpy.data.materials: m.cycles.emission_sampling = "NONE"   # the haze adds a trace of emission everywhere; without this every leaf triangle becomes a lamp (1.2 GB and 23 s per frame). Real light comes from the lamp objects.
     sc.render.use_persistent_data = True; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Punchy"; sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = .12; sc.render.resolution_percentage = scale; sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_depth = "8"; sc.render.image_settings.compression = 30
-SPP = 48   # samples of the final film; the denoiser gets albedo and normals
+SPP = 40   # samples of the final film; the denoiser gets albedo and normals
 KEEP2K = ("fir_tree", "pine_tree", "grass_medium_01", "Rockingchair")
 def slim():
     """The GPU shares the machine's memory: small props and undergrowth get 1K copies of their maps. Cabin wood and trees keep theirs."""
@@ -52,7 +52,7 @@ if __name__ == "__main__":
             if not (os.path.exists(q) and os.path.getmtime(q) > os.path.getmtime(SCENE)): shot(sc, a[1], float(p) / 100, q)
         print("ALLDONE", flush=True)
     else:
-        pv = a[0] == "preview"; N = camera.CFG[a[1]]["N"]; setup(sc, 16 if pv else SPP, .08 if pv else .02, 25 if pv else 100); d = os.path.join(ROOT, "renders", "preview" if pv else "final", a[1]); os.makedirs(d, exist_ok=True); f0, f1 = (int(a[2]), int(a[3])) if len(a) > 3 else (0, N - 1); step = int(a[4]) if len(a) > 4 else 1
+        pv = a[0] == "preview"; N = camera.CFG[a[1]]["N"]; setup(sc, 20 if pv else SPP, .06 if pv else .02, 50 if pv else 100); d = os.path.join(ROOT, "renders", "preview_raw" if pv else "final", a[1]); os.makedirs(d, exist_ok=True); f0, f1 = (int(a[2]), int(a[3])) if len(a) > 3 else (0, N - 1); step = int(a[4]) if len(a) > 4 else 1
         for i in range(f0, f1 + 1, step):
             p = os.path.join(d, f"{i:04d}.png")
             if not os.path.exists(p): shot(sc, a[1], i / (N - 1), p)
