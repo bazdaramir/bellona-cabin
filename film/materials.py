@@ -100,6 +100,7 @@ def glass():
     fr = n("ShaderNodeFresnel", i={"IOR": 1.52, "Normal": b}); fr = n.math("MULTIPLY", fr, 1.0, clamp=True)
     t = n("ShaderNodeBsdfTransparent", i={0: (.975, .987, .98, 1)}); gl = n("ShaderNodeBsdfAnisotropic", i={"Roughness": .02, "Normal": b, "Color": (1, 1, 1, 1)})
     lp = n("ShaderNodeLightPath"); f = n.math("MULTIPLY", fr, n.math("SUBTRACT", 1, lp.outputs["Is Shadow Ray"]))
+    f = n.math("MULTIPLY", f, n.math("SUBTRACT", 1, g.outputs["Backfacing"]))   # inside the pane the Fresnel node gives total reflection past 41 degrees: black glass
     x = n("ShaderNodeMixShader", i={0: f}); n.l.new(t.outputs[0], x.inputs[1]); n.l.new(gl.outputs[0], x.inputs[2]); n.l.new(x.outputs[0], out.inputs[0])
 
 def emit(name, col, strength):

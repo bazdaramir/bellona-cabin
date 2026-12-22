@@ -1,4 +1,4 @@
-// Turn rendered PNGs into what the site serves.   node scripts/frames.mjs [film|cabins|all] [--force]
+// Turn rendered PNGs into what the site serves.   node scripts/frames.mjs [film|cabins|all] [--force] [--preview = leave out final frames]
 // Final frames win; missing ones fall back to the preview render so the site always runs.
 import sharp from 'sharp'
 import { readdir, mkdir, stat, writeFile, rm } from 'node:fs/promises'
@@ -17,7 +17,7 @@ const pngs = async d => (existsSync(d) ? (await readdir(d)).filter(f => /^\d{4}\
 if (what !== 'cabins') {
   const meta = {}
   for (const [k, s] of Object.entries(SETS)) {
-    const fin = path.join(renders, 'final', k), prev = path.join(renders, 'preview', k), a = await pngs(fin), b = await pngs(prev), names = [...new Set([...a, ...b])].sort(), dst = path.join(pub, 'film', k); await mkdir(dst, { recursive: true })
+    const fin = path.join(renders, 'final', k), prev = path.join(renders, 'preview', k), a = process.argv.includes('--preview') ? [] : await pngs(fin), b = await pngs(prev), names = [...new Set([...a, ...b])].sort(), dst = path.join(pub, 'film', k); await mkdir(dst, { recursive: true })
     for (const f of await readdir(dst)) if (!names.includes(f.slice(0, 4) + '.png')) await rm(path.join(dst, f))
     await pool(names.map(f => () => save(path.join(a.includes(f) ? fin : prev, f), path.join(dst, f.slice(0, 4)), s))); meta[k] = { n: names.length, w: s.w, h: s.h }
     for (const e of ['avif', 'webp']) { let t = 0; for (const f of names) t += (await stat(path.join(dst, f.slice(0, 4) + '.' + e))).size; console.log(`${k} ${e}: ${names.length} frames (${a.length} final), ${(t / 1e6).toFixed(1)} MB, ${(t / 1e3 / Math.max(1, names.length)).toFixed(0)} KB each`) }
