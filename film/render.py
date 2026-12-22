@@ -51,6 +51,13 @@ if __name__ == "__main__":
             q = os.path.join(d, f"{a[1]}_{int(float(p)):03d}.png")
             if not (os.path.exists(q) and os.path.getmtime(q) > os.path.getmtime(SCENE)): shot(sc, a[1], float(p) / 100, q)
         print("ALLDONE", flush=True)
+    elif a[0] == "ticks":     # final frames by tick (see plan.py): ticks desktop 0,12,24 [samples] [folder]
+        from plan import N as NN, SUB
+        setup(sc, int(a[3]) if len(a) > 3 else SPP, .02, 100); d = os.path.join(ROOT, "renders", a[4] if len(a) > 4 else "final", a[1]); os.makedirs(d, exist_ok=True)
+        for k in map(int, a[2].split(",")):
+            p = os.path.join(d, f"{k:04d}.png")
+            if not os.path.exists(p): shot(sc, a[1], k / ((NN[a[1]] - 1) * SUB), p)
+        print("ALLDONE", flush=True)
     else:
         pv = a[0] == "preview"; N = camera.CFG[a[1]]["N"]; setup(sc, 20 if pv else SPP, .06 if pv else .02, 50 if pv else 100); d = os.path.join(ROOT, "renders", "preview_raw" if pv else "final", a[1]); os.makedirs(d, exist_ok=True); f0, f1 = (int(a[2]), int(a[3])) if len(a) > 3 else (0, N - 1); step = int(a[4]) if len(a) > 4 else 1
         for i in range(f0, f1 + 1, step):

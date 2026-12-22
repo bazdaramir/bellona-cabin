@@ -1,4 +1,5 @@
 // Turn rendered PNGs into what the site serves.   node scripts/frames.mjs [film|cabins|all] [--force] [--preview = leave out final frames]
+// Frame files are named after their moment (film/plan.py: 12 ticks per base interval), so frames may be closer together where the camera turns fast.
 // Final frames win; missing ones fall back to the preview render so the site always runs.
 import sharp from 'sharp'
 import { readdir, mkdir, stat, writeFile, rm } from 'node:fs/promises'
@@ -7,6 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), renders = path.resolve(web, '../renders'), pub = path.join(web, 'public')
 const what = process.argv[2] ?? 'all', force = process.argv.includes('--force'); sharp.concurrency(2)
+const LAST = { desktop: 239 * 12, mobile: 149 * 12 }
 const SETS = { desktop: { w: 1920, h: 1080, avif: 52, webp: 74 }, mobile: { w: 900, h: 1600, avif: 50, webp: 72 } }
 const fresh = async (src, dst) => !force && existsSync(dst) && (await stat(dst)).mtimeMs > (await stat(src)).mtimeMs
 const pool = async (jobs, n = 4) => { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < jobs.length) await jobs[i++]() })) }
@@ -19,7 +21,7 @@ if (what !== 'cabins') {
   for (const [k, s] of Object.entries(SETS)) {
     const fin = path.join(renders, 'final', k), prev = path.join(renders, 'preview', k), a = process.argv.includes('--preview') ? [] : await pngs(fin), b = await pngs(prev), names = [...new Set([...a, ...b])].sort(), dst = path.join(pub, 'film', k); await mkdir(dst, { recursive: true })
     for (const f of await readdir(dst)) if (!names.includes(f.slice(0, 4) + '.png')) await rm(path.join(dst, f))
-    await pool(names.map(f => () => save(path.join(a.includes(f) ? fin : prev, f), path.join(dst, f.slice(0, 4)), s))); meta[k] = { n: names.length, w: s.w, h: s.h }
+    await pool(names.map(f => () => save(path.join(a.includes(f) ? fin : prev, f), path.join(dst, f.slice(0, 4)), s))); meta[k] = { w: s.w, h: s.h, last: LAST[k], ticks: names.map(f => +f.slice(0, 4)) }
     for (const e of ['avif', 'webp']) { let t = 0; for (const f of names) t += (await stat(path.join(dst, f.slice(0, 4) + '.' + e))).size; console.log(`${k} ${e}: ${names.length} frames (${a.length} final), ${(t / 1e6).toFixed(1)} MB, ${(t / 1e3 / Math.max(1, names.length)).toFixed(0)} KB each`) }
   }
   await writeFile(path.join(web, 'src/film.json'), JSON.stringify(meta) + '\n')

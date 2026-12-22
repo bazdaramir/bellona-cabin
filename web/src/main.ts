@@ -5,12 +5,11 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import { C, fa, money, fill, label, rangeFree } from './fa'
 import { S, on, h, cabin, nights, type Cabin } from './state'
-import { film, ext, frameURL, kindNow, still } from './film'
+import { film, ext, frameURL, frameAt, kindNow, still } from './film'
 import { bar, dateDialog } from './bar'
 import { flow, priceBox } from './flow'
 import { plan } from './plan'
 import { sound } from './sound'
-import sets from './film.json'
 gsap.registerPlugin(ScrollTrigger); gsap.ticker.lagSmoothing(0); history.scrollRestoration = 'manual'
 const app = document.getElementById('app')!, base = import.meta.env.BASE_URL, P = C.cabinPage, calm = still()
 const lenis = calm ? null : new Lenis({ lerp: 0.12 }); if (lenis) { lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add(t => lenis.raf(t * 1000)) }
@@ -43,7 +42,7 @@ function showResults() {
   C.cabins.forEach(c => { const el = cabins.querySelector(`[data-id="${c.id}"]`)!, small = c.guests < S.guests, ok = n && !small && rangeFree(c.id, S.in!, S.out!); el.querySelector('.av')!.textContent = !n ? '' : small ? fill(C.booking.tooMany, { g: S.guests }) : ok ? C.booking.free : C.booking.taken; el.classList.toggle('dim', !!n && !ok) })
 }
 on(showResults)
-const setFrames = async () => { const e = await ext(), k = kindNow(); day.querySelectorAll<HTMLImageElement>('img').forEach(m => { m.src = m.dataset.img ? `${base}cabins/${m.dataset.img}${k === 'mobile' ? '-m' : ''}.${e}` : frameURL(k, Math.round(+m.dataset.t! * (sets[k].n - 1)), e) }); end.querySelector('img')!.src = `${base}cabins/night${k === 'mobile' ? '-m' : ''}.${e}` }
+const setFrames = async () => { const e = await ext(), k = kindNow(); day.querySelectorAll<HTMLImageElement>('img').forEach(m => { m.src = m.dataset.img ? `${base}cabins/${m.dataset.img}${k === 'mobile' ? '-m' : ''}.${e}` : frameURL(k, Math.round(frameAt(k, +m.dataset.t!)), e) }); end.querySelector('img')!.src = `${base}cabins/night${k === 'mobile' ? '-m' : ''}.${e}` }
 
 /* ---------- cabin page ---------- */
 let back = 0

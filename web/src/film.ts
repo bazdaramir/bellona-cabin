@@ -13,12 +13,15 @@ export const saver = () => { const c = (navigator as any).connection; return !!c
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 let extP: Promise<string> | null = null
 export const ext = () => (extP ??= avif().then(a => (a ? 'avif' : 'webp')))
-export const frameURL = (k: Kind, i: number, e: string) => `${import.meta.env.BASE_URL}film/${k}/${String(i).padStart(4, '0')}.${e}`
+export const frameURL = (k: Kind, i: number, e: string) => `${import.meta.env.BASE_URL}film/${k}/${String(sets[k].ticks[i]).padStart(4, '0')}.${e}`
+/** Frames are not evenly spaced in time: more of them where the camera turns fast. timeOf: frame -> 0..1, frameAt: 0..1 -> fractional frame. */
+const timeOf = (k: Kind, i: number) => sets[k].ticks[i] / sets[k].last
+export const frameAt = (k: Kind, p: number) => { const T = sets[k].ticks, x = p * sets[k].last; let a = 0, b = T.length - 1; if (x >= T[b]) return b; while (b - a > 1) { const m = (a + b) >> 1; if (T[m] <= x) a = m; else b = m } return a + (x - T[a]) / (T[b] - T[a]) }
 
 /** Keeps every downloaded frame compressed, and only a small window around the playhead decoded. */
 class Reel {
   n: number; w: number; hgt: number; blobs: (Blob | null)[]; bmp = new Map<number, ImageBitmap>(); lite = new Map<number, ImageBitmap>(); busy = new Set<number>(); want = 0; dir = 1; dead = false; loaded = 0; onframe = () => {}
-  constructor(public kind: Kind, public e: string) { const s = sets[kind]; this.n = s.n; this.w = s.w; this.hgt = s.h; this.blobs = Array(s.n).fill(null) }
+  constructor(public kind: Kind, public e: string) { const s = sets[kind]; this.n = s.ticks.length; this.w = s.w; this.hgt = s.h; this.blobs = Array(this.n).fill(null) }
   order() {
     const n = this.n, seen = new Set<number>(), o: number[] = [], add = (i: number) => { if (i < n && !seen.has(i)) { seen.add(i); o.push(i) } }
     add(0); for (let i = 0; i < n; i += 8) add(i); add(n - 1); for (let i = 0; i < n; i += 4) add(i)
@@ -74,7 +77,7 @@ export function film(jump: () => void) {
 </section>`)
   const cv = el.querySelector('canvas')!, cx = cv.getContext('2d', { alpha: false })!, stage = el.querySelector<HTMLElement>('.stage')!, svg = el.querySelector('svg')!, words = [...el.querySelectorAll<HTMLElement>('.w')], tags = [...el.querySelectorAll<HTMLElement>('.tag')], cue = el.querySelector<HTMLElement>('.cue')!
   const lines = tags.map(() => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = '<path fill="none"/><circle r="3"/>'; svg.append(g); return g })
-  let reel: Reel | null = null, kind = kindNow(), target = 0, pos = 0, W = 0, H = 0, dirty = true, drawn = -1, last = performance.now(), visible = true
+  let reel: Reel | null = null, kind = kindNow(), target = 0, pos = 0, W = 0, H = 0, dirty = true, drawn = -1, shown = -1, speed = 0, mixed = '', last = performance.now(), visible = true
   const progress = { get value() { return pos } }, listeners = new Set<(p: number) => void>()
   const size = () => { const d = Math.min(devicePixelRatio || 1, 2), r = stage.getBoundingClientRect(); W = r.width; H = r.height; const s = sets[kind], cap = Math.max(1, Math.min(d, Math.max(s.w / W, s.h / H) * 1.25)); cv.width = Math.round(W * cap); cv.height = Math.round(H * cap); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); dirty = true }
   /** frame coordinates (0..1) to stage pixels under cover fitting */
@@ -95,7 +98,7 @@ export function film(jump: () => void) {
   function overlay() {
     words.forEach((w, i) => { const s = scenes[i], o = fade(pos, s.from, s.to, i === 0, s.to === 1); w.style.opacity = String(o); w.style.visibility = o > 0.01 ? 'visible' : 'hidden'; w.style.setProperty('--y', `${(1 - o) * 14}px`) })
     cue.style.opacity = String(gsap.utils.clamp(0, 1, 1 - pos / 0.03))
-    const s = scenes[2], base = fade(pos, s.from, s.to, false, false), D = points[kind], f = (drawn < 0 ? pos * (D.frames - 1) : drawn * (D.frames - 1) / (sets[kind].n - 1)), bx = lerpP(D.box, f), [bl, bt] = map(bx[0], bx[1]), [br] = map(bx[2], bx[3])
+    const s = scenes[2], base = fade(pos, s.from, s.to, false, false), D = points[kind], f = (shown < 0 ? pos : shown) * (D.frames - 1), bx = lerpP(D.box, f), [bl, bt] = map(bx[0], bx[1]), [br] = map(bx[2], bx[3])
     const placed: number[] = []
     tags.forEach((t, k) => {
       const [x, y, v] = lerpP((D.points as any)[t.dataset.k!], f), [px, py] = map(x, y), o = base * gsap.utils.clamp(0, 1, v * 2 - 1); t.style.opacity = String(o); lines[k].style.opacity = String(o); t.style.visibility = o > .01 ? 'visible' : 'hidden'; if (o < .01) return
@@ -108,20 +111,27 @@ export function film(jump: () => void) {
   }
   function draw() {
     if (!reel) return
-    const f = pos * (reel.n - 1), i = Math.round(f); if (i !== reel.want) { reel.dir = i > reel.want ? 1 : -1; reel.want = i; reel.pump() }
-    const g = reel.pick(i); if (!g || (g[0] === drawn && !dirty)) return
-    const [k, m] = g, s = Math.max(cv.width / m.width, cv.height / m.height); cx.imageSmoothingQuality = 'high'; cx.drawImage(m, (cv.width - m.width * s) / 2, (cv.height - m.height * s) / 2, m.width * s, m.height * s); drawn = k; dirty = false; el.dataset.frame = String(k)
+    const f = frameAt(kind, pos), i = Math.round(f); if (i !== reel.want) { reel.dir = i > reel.want ? 1 : -1; reel.want = i; reel.pump() }
+    const put = (m: ImageBitmap, o: number) => { const s = Math.max(cv.width / m.width, cv.height / m.height); cx.globalAlpha = o; cx.drawImage(m, (cv.width - m.width * s) / 2, (cv.height - m.height * s) / 2, m.width * s, m.height * s); cx.globalAlpha = 1 }
+    cx.imageSmoothingQuality = 'high'
+    // while it moves, mix the two frames around the playhead; as it comes to rest, settle on one clean frame
+    const a = Math.floor(f), A = reel.bmp.get(a), B = reel.bmp.get(a + 1), go = gsap.utils.clamp(0, 1, (speed - .02) / .08), x = Math.round((i - a + (f - i) * go) * 32) / 32
+    if (A && B && x > 0 && x < 1) { const key = a + ':' + x; if (key === mixed && !dirty) return; put(A, 1); put(B, x); mixed = key; drawn = i; shown = timeOf(kind, a) + (timeOf(kind, a + 1) - timeOf(kind, a)) * x; dirty = false; el.dataset.frame = String(i); return }
+    const g = reel.pick(i); if (!g || (g[0] === drawn && !mixed && !dirty)) return
+    put(g[1], 1); mixed = ''; drawn = g[0]; shown = timeOf(kind, drawn); dirty = false; el.dataset.frame = String(drawn)
   }
+  const dt60 = (dt: number) => (dt > 0 ? 1 / (dt * 60) : 0)   // speed counts frames per 1/60 s, whatever the screen's refresh rate
   gsap.ticker.add(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (!visible && Math.abs(target - pos) < 1e-4) return
-    const d = target - pos; pos = Math.abs(d) < 1e-5 ? target : pos + d * (1 - Math.exp(-dt / 0.2)) // settles in about 0.6 s
+    const d = target - pos, was = pos; pos = Math.abs(d) < 1e-5 ? target : pos + d * (1 - Math.exp(-dt / 0.2)) // settles in about 0.6 s
+    speed = reel ? Math.abs(frameAt(kind, pos) - frameAt(kind, was)) * dt60(dt) : 0
     draw(); overlay(); listeners.forEach(l => l(pos))
   })
-  const start = async () => { reel?.destroy(); kind = kindNow(); el.dataset.kind = kind; drawn = -1; reel = new Reel(kind, await ext()); reel.want = Math.round(target * (reel.n - 1)); reel.onframe = () => { dirty = dirty || drawn < 0 }; size(); place(); reel.load() }
+  const start = async () => { reel?.destroy(); kind = kindNow(); el.dataset.kind = kind; drawn = shown = -1; mixed = ''; reel = new Reel(kind, await ext()); reel.want = Math.round(frameAt(kind, target)); reel.onframe = () => { dirty = dirty || drawn < 0 }; size(); place(); reel.load() }
   const reduced = async () => {   // six calm stills with fades instead of the flight
-    el.classList.add('is-still'); kind = kindNow(); el.dataset.kind = kind; const e = await ext(), n = sets[kind].n, at = [0, .26, .45, .62, .8, 1], box = el.querySelector('.stills')!; box.innerHTML = ''
-    const im = at.map((t, i) => { const m = new Image(); m.alt = ''; m.src = frameURL(kind, Math.round(t * (n - 1)), e); if (!i) m.className = 'on'; box.append(m); return m }); size(); place()
-    listeners.add(p => { let b = 0; at.forEach((t, i) => { if (p >= (at[i - 1] ?? 0) + (t - (at[i - 1] ?? 0)) / 2) b = i }); im.forEach((m, i) => m.classList.toggle('on', i === b)); drawn = at[b] * (n - 1) })
+    el.classList.add('is-still'); kind = kindNow(); el.dataset.kind = kind; const e = await ext(), at = [0, .26, .45, .62, .8, 1], box = el.querySelector('.stills')!; box.innerHTML = ''
+    const im = at.map((t, i) => { const m = new Image(); m.alt = ''; m.src = frameURL(kind, Math.round(frameAt(kind, t)), e); if (!i) m.className = 'on'; box.append(m); return m }); size(); place()
+    listeners.add(p => { let b = 0; at.forEach((t, i) => { if (p >= (at[i - 1] ?? 0) + (t - (at[i - 1] ?? 0)) / 2) b = i }); im.forEach((m, i) => m.classList.toggle('on', i === b)); shown = at[b] })
   }
   const mount = () => {
     ScrollTrigger.create({ trigger: el, start: 'top top', end: 'bottom bottom', onUpdate: s => { target = s.progress }, onToggle: s => { visible = s.isActive } })
