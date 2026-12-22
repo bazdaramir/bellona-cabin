@@ -1,0 +1,10 @@
+node_modules/
+web/dist/
+assets/
+tools/
+renders/
+film/build/
+__pycache__/
+.claude/
+PROGRESS.md
+*.log
