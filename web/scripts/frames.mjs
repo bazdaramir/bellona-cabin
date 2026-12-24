@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url'
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), renders = path.resolve(web, '../renders'), pub = path.join(web, 'public')
 const what = process.argv[2] ?? 'all', force = process.argv.includes('--force'); sharp.concurrency(2)
 const LAST = { desktop: 239 * 12, mobile: 149 * 12 }
-const SETS = { desktop: { w: 1920, h: 1080, avif: 52, webp: 74 }, mobile: { w: 900, h: 1600, avif: 50, webp: 72 } }
+const SETS = { desktop: { w: 1920, h: 1080, avif: 68, webp: 82, full: true } /* user: trees fully clear, size is no concern */, mobile: { w: 900, h: 1600, avif: 50, webp: 72 } }
 const fresh = async (src, dst) => !force && existsSync(dst) && (await stat(dst)).mtimeMs > (await stat(src)).mtimeMs
 const pool = async (jobs, n = 4) => { let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < jobs.length) await jobs[i++]() })) }
 const save = async (src, dst, q, resize) => {
-  for (const f of ['avif', 'webp']) { const out = `${dst}.${f}`; if (await fresh(src, out)) continue; let im = sharp(src).removeAlpha(); if (resize) im = im.resize({ ...resize, fit: 'cover', kernel: 'lanczos3' }); await (f === 'avif' ? im.avif({ quality: q.avif, effort: 5, chromaSubsampling: '4:2:0' }) : im.webp({ quality: q.webp, effort: 5, smartSubsample: true })).toFile(out) }
+  for (const f of ['avif', 'webp']) { const out = `${dst}.${f}`; if (await fresh(src, out)) continue; let im = sharp(src).removeAlpha(); if (q.full) im = im.sharpen({ sigma: .6, m1: .5, m2: 1.2 }); if (resize) im = im.resize({ ...resize, fit: 'cover', kernel: 'lanczos3' }); await (f === 'avif' ? im.avif({ quality: q.avif, effort: q.full ? 4 : 5, chromaSubsampling: q.full ? '4:4:4' : '4:2:0' }) : im.webp({ quality: q.webp, effort: 4, smartSubsample: true })).toFile(out) }
 }
 const pngs = async d => (existsSync(d) ? (await readdir(d)).filter(f => /^\d{4}\.png$/.test(f)).sort() : [])
 if (what !== 'cabins') {

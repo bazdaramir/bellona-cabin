@@ -79,7 +79,7 @@ export function film(jump: () => void) {
   const lines = tags.map(() => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = '<path fill="none"/><circle r="3"/>'; svg.append(g); return g })
   let reel: Reel | null = null, kind = kindNow(), target = 0, pos = 0, W = 0, H = 0, dirty = true, drawn = -1, shown = -1, speed = 0, mixed = '', last = performance.now(), visible = true
   const progress = { get value() { return pos } }, listeners = new Set<(p: number) => void>()
-  const size = () => { const d = Math.min(devicePixelRatio || 1, 2), r = stage.getBoundingClientRect(); W = r.width; H = r.height; const s = sets[kind], cap = Math.max(1, Math.min(d, Math.max(s.w / W, s.h / H) * 1.25)); cv.width = Math.round(W * cap); cv.height = Math.round(H * cap); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); dirty = true }
+  const size = () => { const d = Math.min(devicePixelRatio || 1, 2), r = stage.getBoundingClientRect(); W = r.width; H = r.height; const s = sets[kind], cap = Math.max(1, Math.min(d, Math.max(s.w / W, s.h / H) * 2)); cv.width = Math.round(W * cap); cv.height = Math.round(H * cap); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); dirty = true }
   /** frame coordinates (0..1) to stage pixels under cover fitting */
   const map = (x: number, y: number): [number, number] => { const s = sets[kind], k = Math.max(W / s.w, H / s.h); return [(W - s.w * k) / 2 + x * s.w * k, (H - s.h * k) / 2 + y * s.h * k] }
   const lerpP = (a: number[][], f: number) => { const i = Math.min(Math.floor(f), a.length - 1), j = Math.min(i + 1, a.length - 1), t = f - i; return a[i].map((v, k) => v + (a[j][k] - v) * t) }
