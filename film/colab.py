@@ -2,7 +2,7 @@
   !git clone -q https://github.com/bazdaramir/bellona-cabin /content/cabin
   !python -u /content/cabin/film/colab.py setup                        Blender, assets, scene (about 10 minutes, once per machine)
   !python -u /content/cabin/film/colab.py test 1440,2700               a few real frames, to measure
-  !python -u /content/cabin/film/colab.py film desktop [mobile]        every missing frame; finished frames are skipped
+  !python -u /content/cabin/film/colab.py film desktop 123             every missing frame; finished frames are skipped
   !python -u /content/cabin/film/colab.py stills                       the cabin pictures
 If Drive is mounted, frames go to MyDrive/bellona-cabin, so a lost machine loses nothing: run setup and film again."""
 import os, sys, glob, subprocess, time
@@ -45,19 +45,20 @@ def setup():
     if not os.path.exists(f"{R}/film/build/library.blend"): blender("--factory-startup", "--python-exit-code", "3", "-P", f"{R}/film/assets.py")
     if not os.path.exists(f"{R}/film/build/scene.blend"): blender("--factory-startup", "--python-exit-code", "3", "-P", f"{R}/film/render.py", "--", "build")
     sh(f"ls -la {R}/film/build/*.blend"); print(now(), "SETUP DONE", flush=True)
-def film(kind):
-    out(); W = int(os.environ.get("WORKERS", "1")); print(now(), kind, "with", W, "Blenders", flush=True)
-    for p in "123":
+def film(kind, passes="123"):
+    out(); W = int(os.environ.get("WORKERS", "2")); print(now(), kind, "with", W, "Blenders", flush=True)
+    for p in passes:
         for _ in range(4):
             L = ",".join(subprocess.run([sys.executable, f"{R}/film/plan.py", kind, p], capture_output=True, text=True, check=True).stdout.split()).split(",")
             if not L[0]: break
             print(now(), kind, "pass", p, len(L), "frames to go", flush=True)
-            for a in range(0, len(L), 60 * W): ticks(kind, L[a:a + 60 * W], workers=W)   # fresh Blenders every 60 frames keep memory flat
+            for a in range(0, len(L), 60 * W):
+                with Gauge(): ticks(kind, L[a:a + 60 * W], workers=W)   # fresh Blenders every 60 frames keep memory flat
         print(now(), "PASS", p, kind, "done", flush=True)
     print(now(), "FILM DONE", kind, len(glob.glob(f"{R}/renders/final/{kind}/[0-9]*.png")), flush=True)
 a = sys.argv[1:]
 if a[0] == "setup": setup()
 elif a[0] == "test":      # test <ticks> [samples] [workers]
     with Gauge(): ticks("desktop", a[1].split(","), (a[2:3] or ["40"])[0], f"colab_test{(a[3:4] or ['1'])[0]}", int((a[3:4] or ["1"])[0]))
-elif a[0] == "film": [film(k) for k in (a[1:] or ["desktop"])]
+elif a[0] == "film": film(a[1], *a[2:3])      # film <desktop|mobile> [passes]
 elif a[0] == "stills": out(); [blender("--factory-startup", "-P", f"{R}/film/cabins.py", "--", c, "1920", "96") for c in ("mist", "oak", "peak", "day", "night")]
