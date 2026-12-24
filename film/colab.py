@@ -60,5 +60,6 @@ a = sys.argv[1:]
 if a[0] == "setup": setup()
 elif a[0] == "test":      # test <ticks> [samples] [workers]
     with Gauge(): ticks("desktop", a[1].split(","), (a[2:3] or ["40"])[0], f"colab_test{(a[3:4] or ['1'])[0]}", int((a[3:4] or ["1"])[0]))
+elif a[0] == "film" and a[1] == "mobile" and "really" not in a: print("phone film skipped: desktop only (add the word really to render it)")
 elif a[0] == "film": film(a[1], *a[2:3])      # film <desktop|mobile> [passes]
 elif a[0] == "stills": out(); [blender("--factory-startup", "-P", f"{R}/film/cabins.py", "--", c, "1920", "96") for c in ("mist", "oak", "peak", "day", "night")]
