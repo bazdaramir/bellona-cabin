@@ -61,6 +61,8 @@ class Reel {
 }
 
 const scenes = C.film.scenes
+/** A headline broken into lines that step sideways, like stairs. */
+export const steps = (l: string[]) => l.map(x => `<span class="ln">${x}</span>`).join(' ')
 export function film(jump: () => void) {
   const op = scenes[0], el = h(`
 <section class="film" id="film" aria-label="${C.film.label}">
@@ -68,8 +70,8 @@ export function film(jump: () => void) {
     <canvas role="img" aria-label="${C.film.label}"></canvas><div class="stills" aria-hidden="true"></div>
     <svg class="lines" aria-hidden="true"></svg>
     <div class="words">
-      <div class="w open" data-i="0"><p class="brand">${op.brand}</p><h1>${op.title}</h1><button class="btn" type="button" data-book>${op.button}</button></div>
-      ${scenes.slice(1).map((s, k) => `<div class="w ${s.id}" data-i="${k + 1}"><p class="say">${s.text}</p></div>`).join('')}
+      <div class="w open" data-i="0"><h1>${steps(op.lines!)}</h1><p class="sub">${op.sub}</p><button class="btn" type="button" data-book>${op.button}</button></div>
+      ${scenes.slice(1).map((s, k) => `<div class="w ${s.id}" data-i="${k + 1}"><p class="say">${s.lines ? steps(s.lines) : s.text}</p></div>`).join('')}
       ${scenes[2].points!.map(p => `<span class="tag" data-k="${p.key}">${p.label}</span>`).join('')}
     </div>
     <span class="cue" aria-hidden="true"></span>
@@ -77,7 +79,7 @@ export function film(jump: () => void) {
 </section>`)
   const cv = el.querySelector('canvas')!, cx = cv.getContext('2d', { alpha: false })!, stage = el.querySelector<HTMLElement>('.stage')!, svg = el.querySelector('svg')!, words = [...el.querySelectorAll<HTMLElement>('.w')], tags = [...el.querySelectorAll<HTMLElement>('.tag')], cue = el.querySelector<HTMLElement>('.cue')!
   const lines = tags.map(() => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = '<path fill="none"/><circle r="3"/>'; svg.append(g); return g })
-  let reel: Reel | null = null, kind = kindNow(), target = 0, pos = 0, W = 0, H = 0, dirty = true, drawn = -1, shown = -1, speed = 0, mixed = '', last = performance.now(), visible = true
+  let reel: Reel | null = null, kind = kindNow(), target = 0, pos = 0, W = 0, H = 0, dirty = true, drawn = -1, shown = -1, speed = 0, mixed = '', last = performance.now(), visible = true, floor = 84
   const progress = { get value() { return pos } }, listeners = new Set<(p: number) => void>()
   const size = () => { const d = Math.min(devicePixelRatio || 1, 2), r = stage.getBoundingClientRect(); W = r.width; H = r.height; const s = sets[kind], cap = Math.max(1, Math.min(d, Math.max(s.w / W, s.h / H) * 2)); cv.width = Math.round(W * cap); cv.height = Math.round(H * cap); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); dirty = true }
   /** frame coordinates (0..1) to stage pixels under cover fitting */
@@ -85,26 +87,30 @@ export function film(jump: () => void) {
   const lerpP = (a: number[][], f: number) => { const i = Math.min(Math.floor(f), a.length - 1), j = Math.min(i + 1, a.length - 1), t = f - i; return a[i].map((v, k) => v + (a[j][k] - v) * t) }
   const fade = (p: number, a: number, b: number, first: boolean, end: boolean) => { const e = 0.018; return (first ? 1 : gsap.utils.clamp(0, 1, (p - a) / e)) * (end ? 1 : gsap.utils.clamp(0, 1, (b - p) / e)) }
   function place() {
-    // each sentence gets the emptiest band around the cabin over its whole scene
-    const D = points[kind]
+    // each sentence goes where the cabin leaves room for its whole scene: beside it in steps, else above it, in steps or on one line
+    const D = points[kind], pad = Math.max(20, Math.min(84, W * .05)), head = 76
     words.forEach((w, i) => {
       if (i === 0 || i === words.length - 1) return
-      const s = scenes[i], a = Math.floor(s.from * (D.frames - 1)), b = Math.ceil(s.to * (D.frames - 1)); let top = 1e9, bot = -1e9
-      for (let f = a; f <= b; f++) { top = Math.min(top, map(0, D.box[f][1])[1]); bot = Math.max(bot, map(0, D.box[f][3])[1]) }
-      const up = top, dn = H - bot, hh = w.offsetHeight, bar = 28
-      if (dn >= up - bar || up < hh + bar) { w.style.top = 'auto'; w.style.bottom = `${Math.max(20, Math.min(dn / 2 - hh / 2, H * .12))}px` } else { w.style.bottom = 'auto'; w.style.top = `${Math.max(bar, (up - hh) / 2 + bar / 3)}px` }
+      const s = scenes[i], a = Math.floor(s.from * (D.frames - 1)), b = Math.ceil(s.to * (D.frames - 1)), t = w.firstElementChild as HTMLElement; let l = 1e9, top = 1e9, r = -1e9
+      for (let f = a; f <= b; f++) { const [x0, y0] = map(D.box[f][0], D.box[f][1]), [x1] = map(D.box[f][2], 0); l = Math.min(l, x0); top = Math.min(top, y0); r = Math.max(r, x1) }
+      const put = (left: string, right: string, y: number) => { w.style.left = left; w.style.right = right; w.style.top = `${y}px`; w.style.bottom = 'auto' }
+      w.classList.remove('one'); w.style.removeProperty('--k'); const tw = t.offsetWidth, th = t.offsetHeight, R = W - r - pad - 34, L = l - pad - 34
+      if (R >= tw || L >= tw) { const y = Math.max(head, (H - th) * .56); if (R >= L || L < tw) put('auto', `${pad}px`, y); else put(`${pad}px`, 'auto', y); return }
+      const fit = Math.min(1, (W - pad * 2) / tw); if (!s.points && fit > .7 && top - head >= th * fit + 8) { if (fit < 1) w.style.setProperty('--k', String(fit)); put('auto', `${pad}px`, head + (top - head - th * fit) * .4); return }
+      w.classList.add('one'); const k = Math.min(1, (W - pad * 2) / t.offsetWidth, (top - 34) / t.offsetHeight); if (k < 1) w.style.setProperty('--k', String(k))
+      put('auto', `${pad}px`, kind === 'mobile' ? head - 8 : Math.max(k < 1 ? 16 : 24, (top - t.offsetHeight) / 2 + 4)); floor = kind === 'mobile' ? head + t.offsetHeight : 84
     })
   }
   function overlay() {
     words.forEach((w, i) => { const s = scenes[i], o = fade(pos, s.from, s.to, i === 0, s.to === 1); w.style.opacity = String(o); w.style.visibility = o > 0.01 ? 'visible' : 'hidden'; w.style.setProperty('--y', `${(1 - o) * 14}px`) })
     cue.style.opacity = String(gsap.utils.clamp(0, 1, 1 - pos / 0.03))
     const s = scenes[2], base = fade(pos, s.from, s.to, false, false), D = points[kind], f = (shown < 0 ? pos : shown) * (D.frames - 1), bx = lerpP(D.box, f), [bl, bt] = map(bx[0], bx[1]), [br] = map(bx[2], bx[3])
-    const placed: number[] = []
+    const placed: number[] = [], room = kind === 'mobile'
     tags.forEach((t, k) => {
-      const [x, y, v] = lerpP((D.points as any)[t.dataset.k!], f), [px, py] = map(x, y), o = base * gsap.utils.clamp(0, 1, v * 2 - 1); t.style.opacity = String(o); lines[k].style.opacity = String(o); t.style.visibility = o > .01 ? 'visible' : 'hidden'; if (o < .01) return
+      const [x, y, v] = lerpP((D.points as any)[t.dataset.k!], f), [px, py] = map(x, y), o = (room && (px < 0 || px > W) ? 0 : 1) * base * gsap.utils.clamp(0, 1, v * 2 - 1); t.style.opacity = String(o); lines[k].style.opacity = String(o); t.style.visibility = o > .01 ? 'visible' : 'hidden'; if (o < .01) return
       const tw = t.offsetWidth, th = t.offsetHeight, pad = 18, left = px < W / 2; let lx = left ? bl - 56 - tw : br + 56, ly = py - 60
-      if (kind === 'mobile') { lx = left ? pad : W - pad - tw; ly = Math.min(bt - 46 - k * 34, py - 60) }
-      lx = Math.max(pad, Math.min(W - pad - tw, lx)); ly = Math.max(84, ly); while (placed.some(q => Math.abs(q - ly) < th + 6)) ly -= th + 6; placed.push(ly)
+      if (kind === 'mobile') { lx = left ? pad : W - pad - tw; ly = Math.min(bt - 44, py - 60) }
+      lx = Math.max(pad, Math.min(W - pad - tw, lx)); ly = Math.max(floor, Math.min(H - 128, ly)); while (placed.some(q => Math.abs(q - ly) < th + 6)) ly -= th + 6; placed.push(ly)
       const ax = left ? lx + tw + 8 : lx - 8, ay = ly + th / 2; const inside = left ? ax > px - 8 : ax < px + 8, sx = inside ? lx + tw / 2 : ax, sy = inside ? ly + th + 4 : ay
       t.style.transform = `translate(${lx}px,${ly}px)`; lines[k].querySelector('path')!.setAttribute('d', inside ? `M${sx} ${sy}L${px} ${py}` : `M${sx} ${sy}H${left ? Math.min(px, sx + 26) : Math.max(px, sx - 26)}L${px} ${py}`); const c = lines[k].querySelector('circle')!; c.setAttribute('cx', String(px)); c.setAttribute('cy', String(py))
     })

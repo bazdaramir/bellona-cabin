@@ -79,3 +79,10 @@ All four recordings come from [Freesound](https://freesound.org) and are release
 | [Noise of wind in tree foliage.](https://freesound.org/people/urupin/sounds/381717) | urupin | wind | CC0 |
 | [Night Ambience 01 - Aug 2 2013 - Back Yard](https://freesound.org/people/rgbrobot/sounds/195969) | rgbrobot | crickets | CC0 |
 | [Aachen_Burning Fireplace Crackling Fire Sounds.wav](https://freesound.org/people/visionear/sounds/501417) | visionear | fireplace | CC0 |
+
+## Fonts
+
+| Font | Author | Used for | Licence |
+|---|---|---|---|
+| [Lalezar](https://github.com/BornaIz/Lalezar) | The Lalezar Project Authors | headings | [SIL OFL 1.1](https://openfontlicense.org/) |
+| [Estedad](https://fontsource.org/fonts/estedad) | The Estedad Project Authors | text and buttons | [SIL OFL 1.1](https://openfontlicense.org/) |
