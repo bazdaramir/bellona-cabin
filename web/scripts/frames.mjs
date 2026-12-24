@@ -28,6 +28,6 @@ if (what !== 'cabins') {
 }
 if (what !== 'film') {
   const src = path.join(renders, 'cabins'), dst = path.join(pub, 'cabins'); await mkdir(dst, { recursive: true }); let t = 0
-  for (const f of existsSync(src) ? (await readdir(src)).filter(f => f.endsWith('.png')) : []) { const n = f.slice(0, -4), p = path.join(src, f); await save(p, path.join(dst, n), { avif: 58, webp: 80 }); await save(p, path.join(dst, n + '-m'), { avif: 55, webp: 76 }, n === 'night' ? { width: 900, height: 1400 } : { width: 900, height: 1100 }); t++ }
+  for (const f of existsSync(src) ? (await readdir(src)).filter(f => f.endsWith('.png')) : []) { const n = f.slice(0, -4), p = path.join(src, f); await save(p, path.join(dst, n), { avif: 68, webp: 82, full: true }); await save(p, path.join(dst, n + '-m'), { avif: 64, webp: 80, full: true }, n === 'night' ? { width: 900, height: 1400 } : { width: 900, height: 1100 }); t++ }
   const share = path.join(src, 'night.png'); if (existsSync(share)) await sharp(share).resize(1200, 630, { fit: 'cover' }).jpeg({ quality: 84, mozjpeg: true }).toFile(path.join(pub, 'share.jpg')); console.log('cabin stills:', t)
 }
