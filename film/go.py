@@ -8,7 +8,7 @@ if not running():
     if not os.path.exists("/content/sent.json"):
         d = f"{C}/renders/final/desktop"; os.makedirs(d, exist_ok=True); L = [f"{d}/{t}.png" for t in open(f"{C}/film/have.txt").read().split()]
         [open(p, "a").close() for p in L if not os.path.exists(p)]; json.dump(L, open("/content/sent.json", "w")); print(len(L), "frames already at home")
-    subprocess.Popen(f"cd {C} && python -u film/colab.py setup >> /content/film.log 2>&1 && python -u film/colab.py stills >> /content/film.log 2>&1 && python -u film/colab.py film desktop 345 >> /content/film.log 2>&1", shell=True, start_new_session=True)
+    subprocess.Popen(f"cd {C} && python -u film/colab.py setup >> /content/film.log 2>&1 && python -u film/colab.py film desktop 345 >> /content/film.log 2>&1", shell=True, start_new_session=True)
     time.sleep(5)
 end = time.time() + 60 * float(os.environ.get("GO_MIN", "15"))
 while time.time() < end and running(): time.sleep(10)
