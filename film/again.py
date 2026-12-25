@@ -1,5 +1,5 @@
-"""Colab: render the cabin pictures again beside the film, after a change in cabin.py or props.py:  exec(open('/content/cabin/film/again.py').read())"""
-import os, json, glob, subprocess
-C = "/content/cabin"; S = "/content/sent.json"; print(subprocess.run("free -m | sed -n 2p; nvidia-smi --query-gpu=memory.used --format=csv,noheader", shell=True, capture_output=True, text=True).stdout)
-json.dump([f for f in json.load(open(S)) if "/cabins/" not in f], open(S, "w")); [os.remove(f) for f in glob.glob(f"{C}/renders/cabins/*.png")]
-subprocess.Popen(f"cd {C} && python -u film/colab.py stills >> /content/stills.log 2>&1", shell=True, start_new_session=True); print("cabin pictures again")
+"""Colab: stop, take the newest scripts, and go on with fresh cabin pictures:  exec(open('/content/cabin/film/again.py').read())   (first: git pull)"""
+import os, json, glob, time
+os.system("pkill -f [f]ilm/colab.py; pkill -x blender; sleep 3"); S = "/content/sent.json"
+json.dump([f for f in json.load(open(S)) if "/cabins/" not in f], open(S, "w")); [os.remove(f) for f in glob.glob("/content/cabin/renders/cabins/*.png")]
+print("cabin pictures again"); exec(open("/content/cabin/film/go.py").read())
