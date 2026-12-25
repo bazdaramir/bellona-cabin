@@ -2,6 +2,7 @@ import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { C, fa } from './fa'
 import { h } from './state'
+import { clip } from './player'
 import points from './points.json'
 import sets from './film.json'
 
@@ -34,12 +35,14 @@ class Reel {
         if (this.hold) { await new Promise(r => setTimeout(r, 250)); continue }   // the video is playing: leave it the whole connection
         // inside each pass, prefer what the visitor is about to see
         const pass = q.slice(0, 24); let b = 0; if (this.loaded > this.n / 4) pass.forEach((f, k) => { if (Math.abs(f - this.want) < Math.abs(pass[b] - this.want)) b = k })
-        const i = q.splice(b, 1)[0]; await this.get(i); if (i % 8 === 0) await this.small(i); this.pump()
+        const i = q.splice(b, 1)[0]; if (!this.blobs[i]) await this.get(i); if (i % 8 === 0) await this.small(i); this.pump()
       }
     }
     await Promise.all(Array.from({ length: 6 }, worker))
   }
-  async get(i: number) { for (let t = 0; t < 3; t++) try { const r = await fetch(frameURL(this.kind, i, this.e)); if (!r.ok) throw r.status; this.blobs[i] = await r.blob(); this.loaded++; return } catch { await new Promise(r => setTimeout(r, 400 * (t + 1))) } }
+  async get(i: number) { for (let t = 0; t < 3; t++) try { const r = await fetch(frameURL(this.kind, i, this.e)); if (!r.ok) throw r.status; const b = await r.blob(); if (this.dead) return; if (!this.blobs[i]) this.loaded++; this.blobs[i] = b; return } catch { await new Promise(r => setTimeout(r, 400 * (t + 1))) } }
+  /** the frames around i first, ahead of the queue */
+  near(i: number) { this.want = i; for (const d of [0, 1, -1, 2]) if (i + d >= 0 && i + d < this.n && !this.blobs[i + d]) this.get(i + d).then(() => this.pump()); this.pump() }
   async small(i: number) { const b = this.blobs[i]; if (b && !this.dead) this.lite.set(i, await createImageBitmap(b, { resizeWidth: Math.round(this.w / 4), resizeQuality: 'medium' })) }
   async decode(i: number) {
     const b = this.blobs[i]; if (!b || this.bmp.has(i) || this.busy.has(i)) return
@@ -64,23 +67,43 @@ class Reel {
 const scenes = C.film.scenes
 /** A headline broken into lines that step sideways, like stairs. */
 export const steps = (l: string[]) => l.map(x => `<span class="ln">${x}</span>`).join(' ')
-export function film(jump: () => void, watch: () => void) {
+export function film(jump: () => void, scroll: (y: number) => void) {
   const op = scenes[0], el = h(`
 <section class="film" id="film" aria-label="${C.film.label}">
   <div class="stage">
-    <canvas role="img" aria-label="${C.film.label}"></canvas><div class="stills" aria-hidden="true"></div>
+    <canvas role="img" aria-label="${C.film.label}"></canvas><div class="stills" aria-hidden="true"></div><video class="vid" playsinline muted preload="none" aria-hidden="true" tabindex="-1"></video>
     <svg class="lines" aria-hidden="true"></svg>
     <div class="words">
-      <div class="w open" data-i="0"><h1>${steps(op.lines!)}</h1><p class="sub">${op.sub}</p><div class="acts"><button class="btn" type="button" data-book>${op.button}</button><button class="btn ghost" type="button" data-play><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>${C.film.player.open}</button></div></div>
+      <div class="w open" data-i="0"><h1>${steps(op.lines!)}</h1><p class="sub">${op.sub}</p><div class="acts"><button class="btn" type="button" data-book>${op.button}</button><button class="btn ghost" type="button" data-play></button></div></div>
       ${scenes.slice(1).map((s, k) => `<div class="w ${s.id}" data-i="${k + 1}"><p class="say">${s.lines ? steps(s.lines) : s.text}</p></div>`).join('')}
       ${scenes[2].points!.map(p => `<span class="tag" data-k="${p.key}">${p.label}</span>`).join('')}
     </div>
+    <button class="auto" type="button" data-play></button>
     <span class="cue" aria-hidden="true"></span>
   </div>
 </section>`)
   const cv = el.querySelector('canvas')!, cx = cv.getContext('2d', { alpha: false })!, stage = el.querySelector<HTMLElement>('.stage')!, svg = el.querySelector('svg')!, words = [...el.querySelectorAll<HTMLElement>('.w')], tags = [...el.querySelectorAll<HTMLElement>('.tag')], cue = el.querySelector<HTMLElement>('.cue')!
   const lines = tags.map(() => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = '<path fill="none"/><circle r="3"/>'; svg.append(g); return g })
   let reel: Reel | null = null, kind = kindNow(), target = 0, pos = 0, W = 0, H = 0, dirty = true, drawn = -1, shown = -1, speed = 0, mixed = '', last = performance.now(), visible = true, floor = 84, held = false
+  /* ---- the flight by itself: the page moves on through the film, the visitor only watches ---- */
+  const v = el.querySelector<HTMLVideoElement>('video')!, video = clip(v, sets.desktop.last), plays = [...el.querySelectorAll<HTMLButtonElement>('[data-play]')], CALM = 40 // seconds, where there is no video and the frames themselves move on
+  let auto: '' | 'wait' | 'video' | 'frames' = '', run = 0, own = 0, frozen = 0
+  const label = () => { const k = auto === 'wait' ? 'wait' : auto ? 'stop' : 'open'; plays.forEach(b => { b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${auto ? 'M7 5.5h3.4v13H7zM13.6 5.5H17v13h-3.4z' : 'M8 5.5v13l10.5-6.5z'}"/></svg><span>${C.film.player[k]}</span>` }); el.dataset.auto = auto }
+  const follow = () => { scroll(el.offsetTop + pos * (el.offsetHeight - innerHeight)); own = scrollY }
+  const stop = () => {
+    if (!auto) return; const was = auto; auto = ''; run++; v.pause(); held = false; if (reel) reel.hold = false; label(); if (was === 'wait') return
+    target = pos
+    if (was === 'video') {   // hand the very same picture to the canvas, and keep it until the sharp frame is ready
+      const s = sets[kind], k = Math.max(cv.width / s.w, cv.height / s.h); if (reel) { cx.imageSmoothingQuality = 'high'; cx.drawImage(v, (cv.width - s.w * k) / 2, (cv.height - s.h * k) / 2, s.w * k, s.h * k); frozen = performance.now() + 6000; reel.near(Math.round(frameAt(kind, pos))) }
+      v.classList.remove('on')
+    }
+  }
+  const fly = async () => {
+    if (auto) return stop()
+    const me = ++run; auto = 'wait'; if (pos > .985) { pos = target = 0; follow() } else target = pos; own = scrollY; label()
+    if (kind === 'desktop') { held = true; if (reel) reel.hold = true; const ok = await video.run(pos, () => me === run); if (me !== run) { if (!auto) v.pause(); return } if (ok) { auto = 'video'; v.classList.add('on') } else { held = false; if (reel) reel.hold = false; auto = 'frames' } } else auto = 'frames'
+    label()
+  }
   const progress = { get value() { return pos } }, listeners = new Set<(p: number) => void>()
   const size = () => { const d = Math.min(devicePixelRatio || 1, 2), r = stage.getBoundingClientRect(); W = r.width; H = r.height; const s = sets[kind], cap = Math.max(1, Math.min(d, Math.max(s.w / W, s.h / H) * 2)); cv.width = Math.round(W * cap); cv.height = Math.round(H * cap); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); dirty = true }
   /** frame coordinates (0..1) to stage pixels under cover fitting */
@@ -119,6 +142,7 @@ export function film(jump: () => void, watch: () => void) {
   function draw() {
     if (!reel) return
     const f = frameAt(kind, pos), i = Math.round(f); if (i !== reel.want) { reel.dir = i > reel.want ? 1 : -1; reel.want = i; reel.pump() }
+    if (frozen) { if (performance.now() < frozen && !reel.bmp.has(i)) return; frozen = 0; dirty = true }
     const put = (m: ImageBitmap, o: number) => { const s = Math.max(cv.width / m.width, cv.height / m.height); cx.globalAlpha = o; cx.drawImage(m, (cv.width - m.width * s) / 2, (cv.height - m.height * s) / 2, m.width * s, m.height * s); cx.globalAlpha = 1 }
     cx.imageSmoothingQuality = 'high'
     // while it moves, mix the two frames around the playhead; as it comes to rest, settle on one clean frame
@@ -129,7 +153,14 @@ export function film(jump: () => void, watch: () => void) {
   }
   const dt60 = (dt: number) => (dt > 0 ? 1 / (dt * 60) : 0)   // speed counts frames per 1/60 s, whatever the screen's refresh rate
   gsap.ticker.add(() => {
-    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (!visible && Math.abs(target - pos) < 1e-4) return
+    const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now
+    if (auto && Math.abs(scrollY - own) > 48) stop()   // the visitor moved the page: it is theirs again
+    if (auto === 'video') {
+      pos = target = shown = v.ended ? 1 : video.at(); speed = 0; if (reel) reel.hold = held = video.ahead() < 15   // the video first, then the rest of the frames
+      overlay(); listeners.forEach(l => l(pos)); follow(); if (v.ended) stop(); return
+    }
+    if (auto === 'frames') { target = Math.min(1, target + dt / CALM); if (pos > .9995) { pos = target = 1; follow(); stop() } else follow() }
+    if (!visible && !frozen && !dirty && Math.abs(target - pos) < 1e-4) return
     const d = target - pos, was = pos; pos = Math.abs(d) < 1e-5 ? target : pos + d * (1 - Math.exp(-dt / 0.2)) // settles in about 0.6 s
     speed = reel ? Math.abs(frameAt(kind, pos) - frameAt(kind, was)) * dt60(dt) : 0
     draw(); overlay(); listeners.forEach(l => l(pos))
@@ -141,11 +172,15 @@ export function film(jump: () => void, watch: () => void) {
     listeners.add(p => { let b = 0; at.forEach((t, i) => { if (p >= (at[i - 1] ?? 0) + (t - (at[i - 1] ?? 0)) / 2) b = i }); im.forEach((m, i) => m.classList.toggle('on', i === b)); shown = at[b] })
   }
   const mount = () => {
-    ScrollTrigger.create({ trigger: el, start: 'top top', end: 'bottom bottom', onUpdate: s => { target = s.progress }, onToggle: s => { visible = s.isActive } })
+    ScrollTrigger.create({ trigger: el, start: 'top top', end: 'bottom bottom', onUpdate: s => { if (!auto || auto === 'wait') target = s.progress }, onToggle: s => { visible = s.isActive } })
     still() ? reduced() : start(); let t = 0
-    addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(() => { if (kindNow() !== kind) still() ? reduced() : start(); else { size(); place() } }, 120) })
+    label(); plays.forEach(b => { b.addEventListener('click', fly); b.addEventListener('pointerenter', () => { if (kind === 'desktop') video.prime() }) })
+    for (const e of ['wheel', 'touchmove'] as const) addEventListener(e, stop, { passive: true })
+    addEventListener('keydown', e => { if (!auto) return; const b = (e.target as HTMLElement).closest?.('button, a'); if (e.key === 'Escape' || e.key === ' ' && !b) { e.preventDefault(); stop() } else if (/^(Arrow|Page|Home|End)/.test(e.key)) stop() })
+    document.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('a, button'); if (auto && b && !plays.includes(b as HTMLButtonElement)) stop() }, true); document.addEventListener('visibilitychange', () => { if (document.hidden) stop() })
+    addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(() => { if (kindNow() !== kind) stop(); if (kindNow() !== kind) still() ? reduced() : start(); else { size(); place() } }, 120) })
     document.fonts?.ready.then(place)
   }
-  el.querySelector('[data-book]')!.addEventListener('click', jump); el.querySelector('[data-play]')!.addEventListener('click', watch)
-  return { el, mount, hold: (on: boolean) => { held = on; if (reel) reel.hold = on }, progress, onProgress: (f: (p: number) => void) => { listeners.add(f) }, get reel() { return reel }, fa }
+  el.querySelector('[data-book]')!.addEventListener('click', jump)
+  return { el, mount, get auto() { return auto }, progress, onProgress: (f: (p: number) => void) => { listeners.add(f) }, get reel() { return reel }, fa }
 }

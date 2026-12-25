@@ -6,7 +6,7 @@ import json, os, subprocess, sys, time
 from multiprocessing import Pool
 import cv2, numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); SRC = os.path.join(ROOT, 'renders', 'final', 'desktop')
-CW, CH = 1824, 1026   # the outer 2.5 % is cut: beyond the picture's edge there is nothing to warp from
+CW, CH = 1920, 1080   # the whole picture, so it lies exactly over the frames the visitor scrolls through
 
 def read(t): return cv2.imdecode(np.fromfile(os.path.join(SRC, f'{t:04d}.png'), np.uint8), cv2.IMREAD_COLOR)
 def crop(a): h, w = a.shape[:2]; y, x = (h - CH) // 2, (w - CW) // 2; return a[y:y + CH, x:x + CW]

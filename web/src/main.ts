@@ -10,7 +10,6 @@ import { bar, dateDialog } from './bar'
 import { flow, priceBox } from './flow'
 import { plan } from './plan'
 import { sound } from './sound'
-import { player } from './player'
 gsap.registerPlugin(ScrollTrigger); gsap.ticker.lagSmoothing(0); history.scrollRestoration = 'manual'
 const app = document.getElementById('app')!, base = import.meta.env.BASE_URL, P = C.cabinPage, calm = still()
 const lenis = calm ? null : new Lenis({ lerp: 0.12 }); if (lenis) { lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add(t => lenis.raf(t * 1000)) }
@@ -22,8 +21,7 @@ const vis = (c: Cabin, i: number, cls = '', eager = false) => `<picture><source 
 
 /* ---------- home ---------- */
 const jump = () => { go(F.el.offsetTop + F.el.offsetHeight - innerHeight); setTimeout(() => B.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }), calm ? 60 : 1700) }
-const watch = player(on => F.hold(on), () => go(F.el.offsetTop + F.el.offsetHeight - innerHeight, true))   // the video ends where the scrolled film ends, beside the fire
-const F = film(jump, () => watch()), B = bar(() => { showResults(); go(document.getElementById('cabins')!.offsetTop - 20) }, () => openDates())
+const F = film(jump, y => go(y, true)), B = bar(() => { showResults(); go(document.getElementById('cabins')!.offsetTop - 20) }, () => openDates())
 const skip = h(`<a class="skipfilm" href="#cabins">${C.skip}</a>`)
 const home = h(`<main id="main"></main>`); const top = h(`<header class="top"><a class="logo" href="#">${C.brand}</a><nav aria-label="${C.nav.main}"><a href="#cabins">${C.nav.cabins}</a><a href="#day">${C.nav.day}</a><a href="#info">${C.nav.info}</a></nav><button type="button" class="res-b">${C.nav.book}</button></header>`); top.querySelector('.res-b')!.addEventListener('click', () => openFlow(S.cabin ?? undefined))
 const intro = h(`<section class="intro" aria-label="${C.brand}"><p>${C.intro.split(' ').map(w => `<span>${w}</span>`).join(' ')}</p></section>`)
@@ -78,7 +76,7 @@ addEventListener('hashchange', () => route())
 
 /* ---------- motion ---------- */
 F.mount(); setFrames(); let kind = kindNow(); addEventListener('resize', () => { if (kind !== kindNow()) { kind = kindNow(); setFrames() } })
-F.onProgress(p => { skip.classList.toggle('gone', p > 0.9); top.classList.toggle('hush', p > 0.03 && p < 0.985 && page.hidden && scrollY < F.el.offsetHeight - innerHeight); B.toggleAttribute('inert', !(p > 0.925)); B.classList.toggle('up', p > 0.925) })
+F.onProgress(p => { skip.classList.toggle('gone', p > 0.9); F.el.classList.toggle('over', p < 0.07 || p > 0.9); top.classList.toggle('hush', p > 0.03 && p < 0.985 && page.hidden && scrollY < F.el.offsetHeight - innerHeight); B.toggleAttribute('inert', !(p > 0.925)); B.classList.toggle('up', p > 0.925) })
 ScrollTrigger.create({ trigger: intro, start: 'top 60', endTrigger: end, end: 'top 60', onToggle: s => top.classList.toggle('solid', s.isActive) })
 if (!calm) document.querySelectorAll<HTMLElement>('.cab .shot, .mo figure').forEach(x => { gsap.fromTo(x, { clipPath: 'inset(0% 0% 100% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1.5, ease: 'expo.out', scrollTrigger: { trigger: x, start: 'top 82%' } }); gsap.fromTo(x.querySelector('img'), { scale: 1.12 }, { scale: 1, duration: 2, ease: 'expo.out', scrollTrigger: { trigger: x, start: 'top 82%' } }) })
 if (!calm) document.querySelectorAll<HTMLElement>('.cab .txt, .lead, .end > div').forEach(x => { const t = gsap.from(x, { y: 34, opacity: 0, duration: 1.3, ease: 'expo.out', scrollTrigger: { trigger: x, start: 'top 88%' } }); x.addEventListener('focusin', () => t.progress(1), { once: true }) })   // opacity only: hidden parts must stay reachable by keyboard
