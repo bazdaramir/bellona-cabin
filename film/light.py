@@ -23,7 +23,7 @@ PRESET = dict(   # other hours, for the still pictures only
  golden=dict(sky=.88, sun=6.8, g=.72, b=.42, el=22, expo=2.1, day=.5, gold=.5, dusk=0, moon=0),
  late=dict(sky=.80, sun=6.2, g=.60, b=.28, el=14, expo=2.25, day=0, gold=1, dusk=0, moon=0),
  dusk=dict(sky=.22, sun=0, g=.5, b=.3, el=-4, expo=2.7, day=0, gold=0, dusk=1, moon=.12),
- blue=dict(sky=.075, sun=0, g=.5, b=.3, el=-6, expo=3.3, day=0, gold=0, dusk=1, moon=.10, boost=3.2),
+ blue=dict(sky=.115, sun=0, g=.5, b=.3, el=-6, expo=3.3, day=0, gold=0, dusk=1, moon=.32, boost=3., tint=(.36, .62, 1.35)),
  night=dict(sky=.065, sun=0, g=.5, b=.3, el=-20, expo=2.6, day=0, gold=0, dusk=0, night=1, moon=.62))
 def at(k, t, tab=K):
     if k in OVER: return float(OVER[k])
@@ -47,6 +47,7 @@ def world(sc):
     for k in SKY:
         p, u, mean = prep_sky(k); mp = n("ShaderNodeMapping"); mp.name = "rot_" + k; mp["u"] = u; n.l.new(co, mp.inputs[0]); e = n("ShaderNodeTexEnvironment"); e.image = bpy.data.images.load(p); e.image.colorspace_settings.name = "Linear Rec.709"; n.l.new(mp.outputs[0], e.inputs[0])
         g = n("ShaderNodeValue"); g.name = "w_" + k; g["mean"] = mean; s = n("ShaderNodeVectorMath", operation="SCALE"); n.l.new(e.outputs[0], s.inputs[0]); n.l.new(g.outputs[0], s.inputs["Scale"]); acc = s.outputs[0] if acc is None else n("ShaderNodeVectorMath", operation="ADD", i={0: acc, 1: s.outputs[0]}).outputs[0]
+    tint = n("ShaderNodeVectorMath", operation="MULTIPLY", i={0: acc, 1: (1, 1, 1)}); tint.name = "tint"; acc = tint.outputs[0]   # the blue hour of the closing picture
     bg = n("ShaderNodeBackground", i={0: acc}); n.l.new(bg.outputs[0], out.inputs[0]); w.cycles.sampling_method = "MANUAL"; w.cycles.sample_map_resolution = 512; return w
 
 def fog_volume(coll):
@@ -99,6 +100,7 @@ class Day:
             else: getattr(o, p)[idx] = v
             if frame is not None: o.keyframe_insert(p, frame=frame, index=idx)
         sky = at("sky", t); nd = s.w.node_tree.nodes; az, el = at("az", t), at("el", t); tot = sum(max(0, at(k, t, W_)) for k in SKY)
+        if "tint" in nd: nd["tint"].inputs[1].default_value = OVER.get("tint", (1, 1, 1))
         for k in SKY:
             g = nd["w_" + k]; st(g.outputs[0], "default_value", max(0, at(k, t, W_)) / tot * sky / g["mean"]); m = nd["rot_" + k]; u = m["u"]   # turn each sky so its sun sits at our azimuth
             th = math.atan2(-math.sin(2 * math.pi * (u - .5)), -math.cos(2 * math.pi * (u - .5))) if False else None
