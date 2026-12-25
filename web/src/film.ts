@@ -20,7 +20,7 @@ export const frameAt = (k: Kind, p: number) => { const T = sets[k].ticks, x = p 
 
 /** Keeps every downloaded frame compressed, and only a small window around the playhead decoded. */
 class Reel {
-  n: number; w: number; hgt: number; blobs: (Blob | null)[]; bmp = new Map<number, ImageBitmap>(); lite = new Map<number, ImageBitmap>(); busy = new Set<number>(); want = 0; dir = 1; dead = false; loaded = 0; onframe = () => {}
+  n: number; w: number; hgt: number; blobs: (Blob | null)[]; bmp = new Map<number, ImageBitmap>(); lite = new Map<number, ImageBitmap>(); busy = new Set<number>(); want = 0; dir = 1; dead = false; hold = false; loaded = 0; onframe = () => {}
   constructor(public kind: Kind, public e: string) { const s = sets[kind]; this.n = s.ticks.length; this.w = s.w; this.hgt = s.h; this.blobs = Array(this.n).fill(null) }
   order() {
     const n = this.n, seen = new Set<number>(), o: number[] = [], add = (i: number) => { if (i < n && !seen.has(i)) { seen.add(i); o.push(i) } }
@@ -31,6 +31,7 @@ class Reel {
     const q = this.order(), first = q.shift()!; await this.get(first); await this.decode(first)
     const worker = async () => {
       while (q.length && !this.dead) {
+        if (this.hold) { await new Promise(r => setTimeout(r, 250)); continue }   // the video is playing: leave it the whole connection
         // inside each pass, prefer what the visitor is about to see
         const pass = q.slice(0, 24); let b = 0; if (this.loaded > this.n / 4) pass.forEach((f, k) => { if (Math.abs(f - this.want) < Math.abs(pass[b] - this.want)) b = k })
         const i = q.splice(b, 1)[0]; await this.get(i); if (i % 8 === 0) await this.small(i); this.pump()
@@ -63,14 +64,14 @@ class Reel {
 const scenes = C.film.scenes
 /** A headline broken into lines that step sideways, like stairs. */
 export const steps = (l: string[]) => l.map(x => `<span class="ln">${x}</span>`).join(' ')
-export function film(jump: () => void) {
+export function film(jump: () => void, watch: () => void) {
   const op = scenes[0], el = h(`
 <section class="film" id="film" aria-label="${C.film.label}">
   <div class="stage">
     <canvas role="img" aria-label="${C.film.label}"></canvas><div class="stills" aria-hidden="true"></div>
     <svg class="lines" aria-hidden="true"></svg>
     <div class="words">
-      <div class="w open" data-i="0"><h1>${steps(op.lines!)}</h1><p class="sub">${op.sub}</p><button class="btn" type="button" data-book>${op.button}</button></div>
+      <div class="w open" data-i="0"><h1>${steps(op.lines!)}</h1><p class="sub">${op.sub}</p><div class="acts"><button class="btn" type="button" data-book>${op.button}</button><button class="btn ghost" type="button" data-play><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>${C.film.player.open}</button></div></div>
       ${scenes.slice(1).map((s, k) => `<div class="w ${s.id}" data-i="${k + 1}"><p class="say">${s.lines ? steps(s.lines) : s.text}</p></div>`).join('')}
       ${scenes[2].points!.map(p => `<span class="tag" data-k="${p.key}">${p.label}</span>`).join('')}
     </div>
@@ -79,7 +80,7 @@ export function film(jump: () => void) {
 </section>`)
   const cv = el.querySelector('canvas')!, cx = cv.getContext('2d', { alpha: false })!, stage = el.querySelector<HTMLElement>('.stage')!, svg = el.querySelector('svg')!, words = [...el.querySelectorAll<HTMLElement>('.w')], tags = [...el.querySelectorAll<HTMLElement>('.tag')], cue = el.querySelector<HTMLElement>('.cue')!
   const lines = tags.map(() => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = '<path fill="none"/><circle r="3"/>'; svg.append(g); return g })
-  let reel: Reel | null = null, kind = kindNow(), target = 0, pos = 0, W = 0, H = 0, dirty = true, drawn = -1, shown = -1, speed = 0, mixed = '', last = performance.now(), visible = true, floor = 84
+  let reel: Reel | null = null, kind = kindNow(), target = 0, pos = 0, W = 0, H = 0, dirty = true, drawn = -1, shown = -1, speed = 0, mixed = '', last = performance.now(), visible = true, floor = 84, held = false
   const progress = { get value() { return pos } }, listeners = new Set<(p: number) => void>()
   const size = () => { const d = Math.min(devicePixelRatio || 1, 2), r = stage.getBoundingClientRect(); W = r.width; H = r.height; const s = sets[kind], cap = Math.max(1, Math.min(d, Math.max(s.w / W, s.h / H) * 2)); cv.width = Math.round(W * cap); cv.height = Math.round(H * cap); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); dirty = true }
   /** frame coordinates (0..1) to stage pixels under cover fitting */
@@ -133,7 +134,7 @@ export function film(jump: () => void) {
     speed = reel ? Math.abs(frameAt(kind, pos) - frameAt(kind, was)) * dt60(dt) : 0
     draw(); overlay(); listeners.forEach(l => l(pos))
   })
-  const start = async () => { reel?.destroy(); kind = kindNow(); el.dataset.kind = kind; drawn = shown = -1; mixed = ''; reel = new Reel(kind, await ext()); reel.want = Math.round(frameAt(kind, target)); reel.onframe = () => { dirty = dirty || drawn < 0 }; size(); place(); reel.load() }
+  const start = async () => { reel?.destroy(); kind = kindNow(); el.dataset.kind = kind; drawn = shown = -1; mixed = ''; reel = new Reel(kind, await ext()); reel.hold = held; reel.want = Math.round(frameAt(kind, target)); reel.onframe = () => { dirty = dirty || drawn < 0 }; size(); place(); reel.load() }
   const reduced = async () => {   // six calm stills with fades instead of the flight
     el.classList.add('is-still'); kind = kindNow(); el.dataset.kind = kind; const e = await ext(), at = [0, .26, .45, .62, .8, 1], box = el.querySelector('.stills')!; box.innerHTML = ''
     const im = at.map((t, i) => { const m = new Image(); m.alt = ''; m.src = frameURL(kind, Math.round(frameAt(kind, t)), e); if (!i) m.className = 'on'; box.append(m); return m }); size(); place()
@@ -145,6 +146,6 @@ export function film(jump: () => void) {
     addEventListener('resize', () => { clearTimeout(t); t = window.setTimeout(() => { if (kindNow() !== kind) still() ? reduced() : start(); else { size(); place() } }, 120) })
     document.fonts?.ready.then(place)
   }
-  el.querySelector('[data-book]')!.addEventListener('click', jump)
-  return { el, mount, progress, onProgress: (f: (p: number) => void) => { listeners.add(f) }, get reel() { return reel }, fa }
+  el.querySelector('[data-book]')!.addEventListener('click', jump); el.querySelector('[data-play]')!.addEventListener('click', watch)
+  return { el, mount, hold: (on: boolean) => { held = on; if (reel) reel.hold = on }, progress, onProgress: (f: (p: number) => void) => { listeners.add(f) }, get reel() { return reel }, fa }
 }

@@ -10,6 +10,7 @@ import { bar, dateDialog } from './bar'
 import { flow, priceBox } from './flow'
 import { plan } from './plan'
 import { sound } from './sound'
+import { player } from './player'
 gsap.registerPlugin(ScrollTrigger); gsap.ticker.lagSmoothing(0); history.scrollRestoration = 'manual'
 const app = document.getElementById('app')!, base = import.meta.env.BASE_URL, P = C.cabinPage, calm = still()
 const lenis = calm ? null : new Lenis({ lerp: 0.12 }); if (lenis) { lenis.on('scroll', ScrollTrigger.update); gsap.ticker.add(t => lenis.raf(t * 1000)) }
@@ -21,7 +22,8 @@ const vis = (c: Cabin, i: number, cls = '', eager = false) => `<picture><source 
 
 /* ---------- home ---------- */
 const jump = () => { go(F.el.offsetTop + F.el.offsetHeight - innerHeight); setTimeout(() => B.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }), calm ? 60 : 1700) }
-const F = film(jump), B = bar(() => { showResults(); go(document.getElementById('cabins')!.offsetTop - 20) }, () => openDates())
+const watch = player(on => F.hold(on), () => go(F.el.offsetTop + F.el.offsetHeight - innerHeight, true))   // the video ends where the scrolled film ends, beside the fire
+const F = film(jump, () => watch()), B = bar(() => { showResults(); go(document.getElementById('cabins')!.offsetTop - 20) }, () => openDates())
 const skip = h(`<a class="skipfilm" href="#cabins">${C.skip}</a>`)
 const home = h(`<main id="main"></main>`); const top = h(`<header class="top"><a class="logo" href="#">${C.brand}</a><nav aria-label="${C.nav.main}"><a href="#cabins">${C.nav.cabins}</a><a href="#day">${C.nav.day}</a><a href="#info">${C.nav.info}</a></nav><button type="button" class="res-b">${C.nav.book}</button></header>`); top.querySelector('.res-b')!.addEventListener('click', () => openFlow(S.cabin ?? undefined))
 const intro = h(`<section class="intro" aria-label="${C.brand}"><p>${C.intro.split(' ').map(w => `<span>${w}</span>`).join(' ')}</p></section>`)
