@@ -25,8 +25,9 @@ def dress(coll, lib, out, cfg, seed=3):
         so = [o for o in coll.objects if o.name.startswith("prop_sofa")][0]; bvh = BVHTree.FromObject(so, dg); MI = so.matrix_world.inverted(); nx, ny = 46, 40; Z = np.zeros((nx + 1, ny + 1)); w, l = 1.35, .72; cx, cy = sx + .12, sy - .62
         for i in range(nx + 1):
             for j in range(ny + 1): h = bvh.ray_cast(MI @ Vector((cx + (i / nx - .5) * w, cy + (j / ny - .5) * l, 5)), Vector((0, 0, -1))); Z[i, j] = h[0].z if h[0] else -.02
+        for _ in range(2): A = np.pad(Z, 1, mode="edge"); Z = np.max([A[1 + i:A.shape[0] - 1 + i, 1 + j:A.shape[1] - 1 + j] for i in (-1, 0, 1) for j in (-1, 0, 1)], 0)   # thick cloth: nothing pokes through
         for _ in range(9): A = np.pad(Z, 1, mode="edge"); Z = np.maximum(Z, (A[2:, 1:-1] + A[:-2, 1:-1] + A[1:-1, 2:] + A[1:-1, :-2]) / 4)
-        b = MB(6); b.grid(lambda u, v: (cx + (u - .5) * w + .012 * math.sin(v * 17), cy + (v - .5) * l * (1 + .06 * math.sin(u * 5)), FZ + Z[int(round(u * nx)), int(round(v * ny))] + .018 + .010 * math.sin(v * 21 + u * 6) + .006 * math.sin(u * 23)), nx, ny, "blanket"); o = b.obj("throw", coll); md = o.modifiers.new("t", "SOLIDIFY"); md.thickness = .012; md = o.modifiers.new("s", "SUBSURF"); md.render_levels = md.levels = 1
+        b = MB(6); b.grid(lambda u, v: (cx + (u - .5) * w + .012 * math.sin(v * 17), cy + (v - .5) * l * (1 + .06 * math.sin(u * 5)), FZ + Z[int(round(u * nx)), int(round(v * ny))] + .026 + .010 * math.sin(v * 21 + u * 6) + .006 * math.sin(u * 23)), nx, ny, "blanket"); o = b.obj("throw", coll); md = o.modifiers.new("t", "SOLIDIFY"); md.thickness = .012; md = o.modifiers.new("s", "SUBSURF"); md.render_levels = md.levels = 1
     if out.get("chair"): cx, cy = out["chair"]; put("Rockingchair_01", (cx + .35, cy + .15, FZ), 2.2)
     fx, fy, fz = out["fire"]; X0 = fx - .28; b = MB(9)
     for i in range(7): b.log((X0 - .30, out["fire"][1] + 1.18 + (i % 4) * .125 + (i // 4) * .06, FZ + .06 + (i // 4) * .11), (X0 + .12, out["fire"][1] + 1.18 + (i % 4) * .125 + (i // 4) * .06, FZ + .06 + (i // 4) * .11), .056 + rg.random() * .008, "bark", seg=12, rough=.09, strips=None)

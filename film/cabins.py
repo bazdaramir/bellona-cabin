@@ -15,7 +15,7 @@ def main():
     a = args(); who = a[0]; W = int(a[1]) if len(a) > 1 else 1920; spp = int(a[2]) if len(a) > 2 else 128; S = SET[who]; pick = [int(q) for q in a[3].split(",")] if len(a) > 3 else range(1, len(S["shots"]) + 1)
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; C = lambda n: (lambda c: (sc.collection.children.link(c), c)[1])(bpy.data.collections.new(n)); cc, cp, cf, cl = C("Cabin"), C("Props"), C("Forest"), C("Light"); cfg = getattr(cabin, S["cfg"])
     out = cabin.build(cfg, cc); f = forest.build(cf, cams=(), dims=(cfg["W"], cfg["D"]), views=[q[5] for q in S['shots'] if q[4]], **S["forest"]); lamps = props.dress(cp, f["lib"], out, cfg); day = light.Day(sc, cl, out, lamps); air.apply(); render.slim(); render.setup(sc, spp, .015, 100); sc.render.use_motion_blur = False; sc.render.resolution_x, sc.render.resolution_y = W, round(W * 9 / 16)
-    d = os.path.join(ROOT, "renders", "cabins"); os.makedirs(d, exist_ok=True); print("BUILT", who, round(time.time() - t0), "s", flush=True)
+    d = os.path.join(ROOT, "renders", os.environ.get("CABOUT", "cabins")); os.makedirs(d, exist_ok=True); print("BUILT", who, round(time.time() - t0), "s", flush=True)
     for i, (pre, az, el, lit, outd, eye, tgt, lens, fs) in enumerate(S["shots"], 1):
         if i not in pick: continue
         done = os.path.join(d, "night.png" if who == "night" else f"{who}-{i}.png")

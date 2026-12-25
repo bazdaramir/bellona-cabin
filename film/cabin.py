@@ -22,6 +22,7 @@ def build(cfg, coll, interior=True):
     door = (C["door_c"] - .48, C["door_c"] + .48, FZ - .05, FZ + 2.08)
     if W < 6: wins["L"] = wins["L"][:1]
     for k in wins: wins[k] = [(a, b, z0, min(z1, top - .22)) for a, b, z0, z1 in wins[k]]
+    for k in "LR": wins[k] = [(a, b, z0, min(z1, top - .24 * sl - .20)) for a, b, z0, z1 in wins[k]]   # the head trim stays under the slope of the roof
     # ---------- log walls: courses overlap at notched corners, side walls half a course higher
     b = MB(C["seed"])
     for side in "FBLR":
@@ -80,7 +81,7 @@ def build(cfg, coll, interior=True):
         s = 0.
         while s < SL - .02:
             w = .155 + rng.random() * .05; w = min(w, SL - s); x = (s + w / 2) / SL * ex; zc = roof(x) + .012
-            for a, c in spans(y0, y1, [(cy - .56, cy + .56)] if sg > 0 and x > hw - .25 else []):
+            for a, c in spans(y0, y1, [(cy - .50, cy + .50)] if sg > 0 and x > hw else []):
                 j = [a] + sorted(a + (c - a) * q for q in ([.3 + rng.random() * .12, .68 + rng.random() * .1] if c - a > 5 else [])) + [c]
                 for p, q in zip(j, j[1:]): b.box((sg * x, (p + q) / 2, zc), (w - .004, q - p - .004, .024), (0, sg * ang, 0), "board", bev=.003, jit=.0008)
             s += w
@@ -101,7 +102,7 @@ def build(cfg, coll, interior=True):
             while y < y1 + .05:
                 w = .10 + rng.random() * .13; L = .52 + J(.015); s = s0 - L / 2 + off + J(.012); x = s / SL * ex
                 if x < .02: s = .02 * SL / ex; x = .02
-                if not (sg > 0 and x > hw - .45 and abs(y + w / 2 - cy) < .56 + w * .3 and x < hw + .95):
+                if not (sg > 0 and x > hw - .08 and abs(y + w / 2 - cy) < .47 + w * .3 and x < hw + .95):
                     th = .016 + rng.random() * .013; lift = .055 + th / 2
                     b.box(Vector((sg * x, y + w / 2, roof(x))) + Vector((sg * sl, 0, 1)).normalized() * lift, (L, w - .006 - rng.random() * .006, th), Matrix.Rotation(sg * ang, 3, "Y") @ Matrix.Rotation(-.045 * sg + J(.008), 3, "Y") @ Matrix.Rotation(J(.012), 3, "Z") @ Matrix.Rotation(J(.012), 3, "X"), "shake", bev=.004)
                 y += w
