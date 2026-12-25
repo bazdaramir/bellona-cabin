@@ -39,11 +39,20 @@ def build(fog=True):
     sc.camera = bpy.data.objects["cam_desktop"]
     for i in range(N): day.state(i / (N - 1), i, i / (N - 1) * 40)
     sc["points"] = dict(wood=[-3.60, -4.92, 1.75], chimney=[4.42, -.75, 7.4], deck=[2.9, -7.75, 1.62]); setup(sc); slim(); print("BUILT", round(time.time() - t0), "s"); bpy.ops.wm.save_as_mainfile(filepath=SCENE); bpy.ops.file.make_paths_relative(); bpy.ops.wm.save_mainfile()
+def unwrap():
+    """The sun passes north between two keys and its angle jumps by a full turn; a frame between them would get the sun from the wrong side."""
+    for ac in bpy.data.actions:
+        for fc in ac.fcurves:
+            if fc.data_path != "rotation_euler": continue
+            K = fc.keyframe_points; o = 0.
+            for i in range(1, len(K)):
+                d = K[i].co[1] + o - K[i - 1].co[1]; o -= 2 * math.pi * round(d / (2 * math.pi)); q = K[i].co[1]; K[i].co[1] = q + o; K[i].handle_left[1] += o; K[i].handle_right[1] += o
+            if o: print("UNWRAPPED", ac.name, flush=True)
 def shot(sc, kind, t, path):
     """Any t: frames between keys are interpolated, so 150 phone frames share the 240-frame timeline."""
     c = camera.CFG[kind]; sc.camera = bpy.data.objects["cam_" + kind]; sc.render.resolution_x, sc.render.resolution_y = c["res"]; f = t * (sc.frame_end - sc.frame_start); sc.frame_set(int(f), subframe=f - int(f)); tmp = path + ".part.png"; sc.render.filepath = tmp; t0 = time.time(); bpy.ops.render.render(write_still=True); os.replace(tmp, path); print("SHOT", kind, round(t, 3), round(time.time() - t0, 1), "s", flush=True)
 if __name__ == "__main__":
-    a = args(); sc = bpy.context.scene
+    a = args(); sc = bpy.context.scene; unwrap()
     if a[0] == "build": build("nofog" not in a)
     elif a[0] == "stills":
         w = int(a[3]) if len(a) > 3 else 1920; setup(sc, int(a[4]) if len(a) > 4 else 96, .02, round(100 * w / camera.CFG[a[1]]["res"][0])); d = os.path.join(ROOT, "renders", "stills"); os.makedirs(d, exist_ok=True)
